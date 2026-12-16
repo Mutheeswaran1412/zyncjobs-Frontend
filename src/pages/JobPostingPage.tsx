@@ -1,3 +1,6 @@
+import { resolveJobBannerUrl } from '../utils/jobBannerUrl';
+import { ScreeningEditor } from '../components/ScreeningEditor';
+import type { ScreeningQuestion } from '../components/ScreeningDrawer';
 import React, { useState, useEffect } from 'react';
 import { Pencil, Eye } from 'lucide-react';
 import Notification from '../components/Notification';
@@ -364,6 +367,8 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
   });
   const hasImportedDescription = Boolean(jobData.importedDescription || parsedData?.jobDescription || savedImportId);
 
+  const [showScreening, setShowScreening] = useState(false);
+  const [screeningQuestions, setScreeningQuestions] = useState<ScreeningQuestion[]>(editJob?.postingDetails?.screeningQuestions || []);
   const [notification, setNotification] = useState<{
     type: 'success' | 'error' | 'info';
     message: string;
@@ -399,6 +404,7 @@ const JobPostingPage: React.FC<JobPostingPageProps> = ({ onNavigate, user, mode 
   const [salaryFocused, setSalaryFocused] = useState<'min' | 'max' | null>(null);
 
   const [showBannerPicker, setShowBannerPicker] = useState(false);
+  const [failedPreviewBanner, setFailedPreviewBanner] = useState<string | null>(null);
   const [bannerType, setBannerType] = useState<'default' | 'uploaded'>(() => {
     if (!editJob?.jobHeaderImage) return 'default';
     if (editJob.jobHeaderImage.startsWith('https://images.unsplash.com')) return 'default';
@@ -3305,8 +3311,12 @@ Submit your application using the application options on this listing.`;
           </button>
         </div>
         <div className="relative h-36 rounded-lg overflow-hidden bg-gray-900">
-          <img src={bannerUrl} alt="Job banner" className="w-full h-full object-cover opacity-80"
-            onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&h=400&fit=crop'; }} />
+          <img key={bannerUrl} src={resolveJobBannerUrl(bannerUrl)} alt="Job banner" className="w-full h-full object-cover opacity-80"
+            hidden={failedPreviewBanner === bannerUrl}
+            onError={() => setFailedPreviewBanner(bannerUrl)} />
+          {failedPreviewBanner === bannerUrl && (
+            <p role="alert" className="absolute inset-0 z-10 grid place-items-center px-4 text-sm text-white">Banner unavailable. Use Change Banner to replace it.</p>
+          )}
           <div className="absolute inset-0 bg-gradient-to-r from-blue-900/40 to-purple-900/30" />
         </div>
       </div>
@@ -3482,6 +3492,12 @@ Submit your application using the application options on this listing.`;
         </div>
       </div>
       
+      {showScreening && <ScreeningEditor jobTitle={jobData.jobTitle} initial={screeningQuestions} action={isEditMode ? 'Update job' : 'Publish job'}
+        onClose={() => setShowScreening(false)} onPublish={questions => {
+          setScreeningQuestions(questions);
+          setShowScreening(false);
+          void handleSubmit(questions);
+        }} />}
       <div className="flex justify-between items-center mt-12">
         <button
           onClick={prevStep}
@@ -3491,17 +3507,17 @@ Submit your application using the application options on this listing.`;
           <span>Back</span>
         </button>
         <button
-          onClick={handleSubmit}
+          onClick={() => setShowScreening(true)}
           className="bg-blue-600 text-white px-8 py-3 rounded-lg font-medium hover:bg-blue-700"
         >
-          {isEditMode ? 'Update Job' : 'Post Job'}
+          Continue to screening questions
         </button>
       </div>
     </div>
     );
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (questions: ScreeningQuestion[]) => {
     // Check if user is logged in
     if (!user || !user.email) {
       setNotification({ type: 'error', message: 'You must be logged in to post a job', isVisible: true });
@@ -3648,6 +3664,7 @@ Submit your application using the application options on this listing.`;
       jobHeaderImage: finalBannerImage,
       postingDetails: {
         ...jobData,
+        screeningQuestions: questions,
         currency: normalizeCurrencyCode(jobData.currency),
       }
     };

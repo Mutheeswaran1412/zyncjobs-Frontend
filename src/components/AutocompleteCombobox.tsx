@@ -56,6 +56,7 @@ export interface AutocompleteComboboxProps {
   openOnFocus?: boolean;
   preserveValueOnSearch?: boolean;
   dropdownClassName?: string;
+  emptyMessage?: string;
   renderOption?: (option: ComboboxOption, isSelected: boolean) => React.ReactNode;
 }
 
@@ -86,6 +87,7 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
   openOnFocus = false,
   preserveValueOnSearch = false,
   dropdownClassName = '',
+  emptyMessage,
   renderOption,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -174,7 +176,7 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
   }, [searchQuery, isSearching, preserveValueOnSearch, mergedOptions, effectiveMaxOptions]);
 
   const showDropdown = (preserveValueOnSearch ? isSearching && searchQuery.length > 0 : searchQuery.length > 0)
-    ? (filteredOptions.length > 0 || (allowCustom) || isLoading)
+    ? (filteredOptions.length > 0 || allowCustom || isLoading || Boolean(emptyMessage))
     : (chevronOpened && filteredOptions.length > 0);
 
   const selectOption = useCallback((option: ComboboxOptionWithMeta) => {
@@ -388,7 +390,7 @@ export const AutocompleteCombobox: React.FC<AutocompleteComboboxProps> = ({
       }
       return (
         <li className="px-3 py-3 text-center text-gray-500">
-          No matching options
+          {emptyMessage || 'No matching options'}
         </li>
       );
     }

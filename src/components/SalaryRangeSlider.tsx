@@ -17,7 +17,7 @@ const SalaryRangeSlider: React.FC<Props> = ({ min, max, upperLimit = 50, onChang
   }, [upperLimit]);
 
   const startDrag = (thumb: 'min' | 'max') => (e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault();
+    if (e.type === 'mousedown') e.preventDefault();
     const move = (ev: MouseEvent | TouchEvent) => {
       const clientX = 'touches' in ev ? ev.touches[0].clientX : ev.clientX;
       const v = getVal(clientX);
@@ -29,11 +29,13 @@ const SalaryRangeSlider: React.FC<Props> = ({ min, max, upperLimit = 50, onChang
       window.removeEventListener('touchmove', move);
       window.removeEventListener('mouseup', up);
       window.removeEventListener('touchend', up);
+      window.removeEventListener('touchcancel', up);
     };
     window.addEventListener('mousemove', move);
-    window.addEventListener('touchmove', move, { passive: false });
+    window.addEventListener('touchmove', move, { passive: true });
     window.addEventListener('mouseup', up);
     window.addEventListener('touchend', up);
+    window.addEventListener('touchcancel', up);
   };
 
   const minPct = (min / upperLimit) * 100;
@@ -50,14 +52,14 @@ const SalaryRangeSlider: React.FC<Props> = ({ min, max, upperLimit = 50, onChang
       />
       {/* Min thumb */}
       <div
-        className="absolute w-4 h-4 bg-blue-500 border-2 border-white rounded-full shadow-md cursor-grab active:cursor-grabbing"
+        className="absolute w-4 h-4 bg-blue-500 border-2 border-white rounded-full shadow-md touch-none cursor-grab active:cursor-grabbing"
         style={{ left: `calc(${minPct}% - 8px)`, zIndex: min >= max - 1 ? 4 : 3 }}
         onMouseDown={startDrag('min')}
         onTouchStart={startDrag('min')}
       />
       {/* Max thumb */}
       <div
-        className="absolute w-4 h-4 bg-blue-500 border-2 border-white rounded-full shadow-md cursor-grab active:cursor-grabbing"
+        className="absolute w-4 h-4 bg-blue-500 border-2 border-white rounded-full shadow-md touch-none cursor-grab active:cursor-grabbing"
         style={{ left: `calc(${maxPct}% - 8px)`, zIndex: 3 }}
         onMouseDown={startDrag('max')}
         onTouchStart={startDrag('max')}

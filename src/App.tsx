@@ -59,6 +59,7 @@ const JobParsingPage = lazy(() => import('./pages/JobParsingPage'));
 const CandidateDashboardPage = lazy(() => import('./pages/CandidateDashboardPage'));
 const CandidateMessagesPage = lazy(() => import('./pages/CandidateMessagesPage'));
 const EmployerDashboardPage = lazy(() => import('./pages/EmployerDashboardPage'));
+const ResumeVettingPage = lazy(() => import('./pages/ResumeVettingPage'));
 const JobApplicationPage = lazy(() => import('./pages/JobApplicationPage'));
 const JobManagementPage = lazy(() => import('./pages/JobManagementPage'));
 const CandidateReviewPage = lazy(() => import('./pages/CandidateReviewPage'));
@@ -329,7 +330,17 @@ function App() {
       navigate(`/candidate-profile-view${cid ? `?id=${encodeURIComponent(cid)}` : ''}`);
       return;
     }
-    if (page === 'job-detail' && params?.jobId) { navigate(`/job-detail?id=${params.jobId}`); return; }
+    if (page === 'job-detail') {
+      const slug = params?.jobData?.slug;
+      if (typeof slug === 'string' && slug.trim()) {
+        navigate(`/jobs/${encodeURIComponent(slug.trim())}`);
+        return;
+      }
+      if (params?.jobId) {
+        navigate(`/job-detail?${new URLSearchParams({ id: String(params.jobId) })}`);
+        return;
+      }
+    }
     if (page.startsWith('job-detail/')) { const id = page.replace('job-detail/', ''); navigate(`/job-detail?id=${id}`); return; }
     if (page === 'privacy-settings') { navigate('/privacy-settings'); return; }
     if (page === 'login') { navigate('/login'); return; }
@@ -337,6 +348,11 @@ function App() {
     if (page === 'candidate-register') { navigate('/candidate-register'); return; }
     if (page === 'employer-register') { navigate('/employer-register'); return; }
     if (page === 'dashboard') {
+      if (params?.screeningJobId) {
+        navigate(`/dashboard?${new URLSearchParams({ screeningJobId: String(params.screeningJobId) })}#auto-rejection`);
+        window.scrollTo({ top: 0 });
+        return;
+      }
       const applicationJobId = params?.applicationJobId;
       navigate(applicationJobId
         ? `/dashboard?${new URLSearchParams({ jobId: String(applicationJobId) })}#applications`
@@ -771,7 +787,7 @@ function App() {
       '/job-posting', '/job-management', '/candidate-search', '/resume-builder', '/resume-studio',
       '/resume-score', '/resume-parser', '/skill-assessment', '/career-coach', '/career-roadmap',
       '/job-application', '/candidate-messages', '/interviews', '/alerts', '/job-alert-notifications', '/privacy-settings',
-      '/application-management', '/candidate-profile-view', '/candidate-ranking', '/ai-recruiter', '/skill-gap-analysis',
+      '/application-management', '/candidate-profile-view', '/candidate-ranking', '/resume-vetting', '/ai-recruiter', '/skill-gap-analysis',
       '/recruiter-actions', '/search-appearances',
       '/job-parsing', '/job-posting-selection', '/candidate-review', '/job-matches', '/recommended-jobs',
       '/bulk-job-import',
@@ -1025,6 +1041,12 @@ function App() {
             <Route path="/candidate-ranking" element={
               <AuthGuard user={user} userLoading={userLoading} allowedRoles={['employer', 'admin']}>
                 <CandidateRankingPage onNavigate={nav.onNavigate} user={user} onLogout={handleLogout} />
+              </AuthGuard>
+            } />
+
+            <Route path="/resume-vetting" element={
+              <AuthGuard user={user} userLoading={userLoading} allowedRoles={['employer']}>
+                <WithLayout {...nav}><ResumeVettingPage /></WithLayout>
               </AuthGuard>
             } />
 

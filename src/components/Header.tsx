@@ -6,7 +6,7 @@ import {
   Menu 
 } from 'lucide-react';
 import { useJobAlertStore } from '../hooks/useJobAlertStore';
-import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { API_ENDPOINTS, config } from '../config/env';
 import { useSiteSettings } from '../store/useSiteSettings';
 import { useNavigation, CAREER_RESOURCE_URLS } from '../store/useNavigation';
@@ -138,16 +138,15 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
   // Employer context = employer logged in OR on an employer-facing page
   const isEmployerContext = user?.type === 'employer' || isEmployerPagePath(currentPath);
 
-  // Secret typed sequence to reveal admin login
+  // Keyboard shortcut to reveal the admin sign-in link.
   useEffect(() => {
-    const secret = import.meta.env.VITE_ADMIN_SECRET || '';
-    if (!secret) return;
+    const shortcut = import.meta.env.VITE_ADMIN_SECRET?.trim().toLowerCase() || 'zyncadmin';
     let buffer = '';
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!e.key || e.key.length > 1) return;
       buffer += e.key.toLowerCase();
-      if (buffer.length > secret.length) buffer = buffer.slice(-secret.length);
-      if (buffer === secret) {
+      if (buffer.length > shortcut.length) buffer = buffer.slice(-shortcut.length);
+      if (buffer === shortcut) {
         setAdminUnlocked(true);
         setIsDropdownOpen(true);
         buffer = '';
@@ -395,7 +394,8 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
     fetchNotifications();
     
     // Socket.io real-time analytics — only connect if backend is reachable
-    let socket: any = null;
+    let socket: Socket | null = null;
+    let socketDisposed = false;
     if (user?.type === 'candidate' || user?.type !== 'employer') {
       try {
         const userData = localStorage.getItem('user');
@@ -404,14 +404,17 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
           const userEmail = parsedUser.email;
           if (userEmail) {
             const backendUrl = config.SOCKET_URL;
-            socket = io(backendUrl, {
-              transports: ['websocket', 'polling'],
-              reconnection: false,
-              timeout: 3000,
-            });
-            socket.on('connect', () => {});
-            socket.on('connect_error', () => { socket.disconnect(); });
-            socket.on(`analytics_update:${userEmail}`, () => { fetchProfileMetrics(); });
+            void import('socket.io-client').then(({ io }) => {
+              if (socketDisposed) return;
+              const connection = io(backendUrl, {
+                transports: ['websocket', 'polling'],
+                reconnection: false,
+                timeout: 3000,
+              });
+              socket = connection;
+              connection.on('connect_error', () => connection.disconnect());
+              connection.on(`analytics_update:${userEmail}`, () => { fetchProfileMetrics(); });
+            }).catch(() => {});
           }
         }
       } catch { /* socket unavailable in dev — safe to ignore */ }
@@ -441,7 +444,8 @@ const Header: React.FC<HeaderProps> = ({ onNavigate, user, onLogout, workspaceLa
     const metricsInterval = setInterval(fetchProfileMetrics, 30000); // Refresh metrics every 30s
     
     return () => {
-      if (socket) socket.disconnect();
+      socketDisposed = true;
+      socket?.disconnect();
       window.removeEventListener('analyticsRefresh', handleAnalyticsRefresh);
       window.removeEventListener('jobDeleted', handleJobDeleted);
       window.removeEventListener('focus', handleWindowFocus);

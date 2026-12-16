@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { ChevronRight, Briefcase, MapPin, Bookmark, Clock, Search, Filter, RefreshCw } from 'lucide-react';
+import { ChevronRight, Briefcase, MapPin, Bookmark, Clock, Search, Filter, RefreshCw, Edit } from 'lucide-react';
 import { getApplicationJobId, getId } from '../utils/getId';
 import { decodeHtmlEntities, formatDate, formatSalary, formatJobDescription } from '../utils/textUtils';
 import { getSafeCompanyLogo } from '../utils/logoUtils';
@@ -668,6 +668,22 @@ const MyJobsPage: React.FC<MyJobsPageProps> = ({ onNavigate, user, onLogout }) =
                   {applicationCountsStatus === 'ready'
                     ? `${applicationCountsMap[jobId] || 0} ${applicationCountsMap[jobId] === 1 ? 'application' : 'applications'}`
                     : 'View applications'}
+                </button>
+                <button type="button" className="posted-job-applications" disabled={!jobId}
+                  onClick={() => onNavigate('dashboard', { screeningJobId: jobId })}>
+                  AI Screening
+                </button>
+                <button
+                  type="button"
+                  disabled={!jobId}
+                  onClick={() => {
+                    localStorage.setItem('editJobData', JSON.stringify(job));
+                    onNavigate('job-posting');
+                  }}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Edit className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Edit Job
                 </button>
                 <button 
                   onClick={() => deleteJob(getId(job))}

@@ -1,3 +1,4 @@
+import { resolveJobBannerUrl } from '../utils/jobBannerUrl';
 import React, { useState, useEffect } from 'react';
 import { MapPin, Briefcase, Clock, Building, Share2, CheckCircle, ExternalLink } from 'lucide-react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -133,8 +134,9 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
 
         // If slug route, fetch by slug first
         if (slug) {
-          const slugRes = await fetch(`${API_ENDPOINTS.JOBS}/slug/${slug}`);
+          const slugRes = await fetch(`${API_ENDPOINTS.JOBS}/slug/${encodeURIComponent(slug)}`);
           if (slugRes.ok) jobResult = await slugRes.json();
+          else if (slugRes.status === 404 && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(slug)) resolvedJobId = slug;
         }
 
         // Try by UUID/id
@@ -247,18 +249,19 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
     
     const companyName = job.company || '';
     const jobTitle = job.jobTitle || job.title || '';
-    const description = (job.jobDescription || job.description || 'Job opportunity').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*\*([^*]+)\*/g, '$1');
+    const description = (job.jobDescription || job.description || 'Job opportunity')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\*+|#+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
     
-    // Use backend OG tags route for social sharing
-    const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
-    // Prefer SEO slug URL, fallback to ?id= URL
-    const jobSlug = job.slug;
-    const ogUrl = jobSlug
-      ? `${window.location.origin}/jobs/${jobSlug}`
-      : `${backendUrl}/job-detail?id=${job.id || job._id}`;
-    const canonicalUrl = jobSlug
-      ? `${window.location.origin}/jobs/${jobSlug}`
-      : `${backendUrl}/job-detail?id=${job.id || job._id}`;
+    const siteOrigin = /^(www\.)?zyncjobs\.com$/i.test(window.location.hostname)
+      ? 'https://www.zyncjobs.com' : window.location.origin;
+    const jobIdentifier = job.slug || job.id || job._id;
+    const canonicalUrl = jobIdentifier
+      ? new URL(`/jobs/${encodeURIComponent(jobIdentifier)}`, siteOrigin).href
+      : new URL(window.location.pathname, siteOrigin).href;
     document.title = `${jobTitle} at ${companyName} | ZyncJobs`;
     
     const setMeta = (property: string, content: string) => {
@@ -277,14 +280,14 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
     canonicalEl.href = canonicalUrl;
     
     setMeta('og:title', `${jobTitle} at ${companyName}`);
-    setMeta('og:description', description.substring(0, 160));
-    setMeta('og:url', ogUrl);
+    setMeta('og:description', description);
+    setMeta('og:url', canonicalUrl);
     setMeta('og:type', 'website');
     setMeta('og:site_name', 'ZyncJobs');
     // Use a static, publicly accessible OG image — Facebook requires an absolute URL
     // that returns a real image (not a blank/dynamic endpoint that may fail).
     const staticOgImage = `${window.location.origin}/images/zyncjobs-og-image.png`;
-    const jobHeaderImage = job.jobHeaderImage && !job.jobHeaderImage.startsWith('blob:') ? job.jobHeaderImage : null;
+    const jobHeaderImage = job.jobHeaderImage && !job.jobHeaderImage.startsWith('blob:') ? resolveJobBannerUrl(job.jobHeaderImage) : null;
     const ogImageUrl = jobHeaderImage || staticOgImage;
     setMeta('og:image', ogImageUrl);
     setMeta('og:image:secure_url', ogImageUrl);
@@ -293,18 +296,18 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
     setMeta('og:image:type', 'image/png');
     setMeta('og:image:alt', `${jobTitle} at ${companyName} | ZyncJobs`);
     
-    // Set Twitter meta tags
-    const setTwitterMeta = (name: string, content: string) => {
+    const setNamedMeta = (name: string, content: string) => {
       let el = document.querySelector(`meta[name='${name}']`) as HTMLMetaElement;
       if (!el) { el = document.createElement('meta'); el.setAttribute('name', name); document.head.appendChild(el); }
       el.setAttribute('content', content);
     };
     
-    setTwitterMeta('twitter:card', 'summary_large_image');
-    setTwitterMeta('twitter:title', `${jobTitle} at ${companyName}`);
-    setTwitterMeta('twitter:description', description.substring(0, 160));
-    setTwitterMeta('twitter:url', ogUrl);
-    setTwitterMeta('twitter:image', jobHeaderImage || staticOgImage);
+    setNamedMeta('description', description || `${jobTitle} at ${companyName}`);
+    setNamedMeta('twitter:card', 'summary_large_image');
+    setNamedMeta('twitter:title', `${jobTitle} at ${companyName}`);
+    setNamedMeta('twitter:description', description);
+    setNamedMeta('twitter:url', canonicalUrl);
+    setNamedMeta('twitter:image', jobHeaderImage || staticOgImage);
   }, [job]);
 
   const checkApplicationStatus = async (jobId: string, userEmail: string) => {
@@ -665,7 +668,7 @@ const JobDetailPage: React.FC<JobDetailPageProps> = ({ onNavigate, jobId, user }
             <div className="job-description-card bg-white overflow-hidden">
               {job.jobHeaderImage && (
                 <div className="job-detail-banner">
-                  <img src={job.jobHeaderImage} alt={`${job.company} workplace`} className="w-full h-full object-cover" />
+                  <img src={resolveJobBannerUrl(job.jobHeaderImage)} alt={`${job.company} workplace`} className="w-full h-full object-cover" />
                 </div>
               )}
               <div className="job-detail-description p-6">

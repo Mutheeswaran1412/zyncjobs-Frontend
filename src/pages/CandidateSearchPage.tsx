@@ -6,7 +6,7 @@ import {
   Sparkles, Target, CheckCircle, Bot,
 } from 'lucide-react';
 
-import { API_ENDPOINTS } from '../config/env';
+import { API_ENDPOINTS, GOOGLE_AUTH_BASE } from '../config/env';
 import { tokenStorage } from '../utils/tokenStorage';
 import { apiFetch } from '../api/apiFetch';
 import { searchAccuracy } from '../utils/searchAccuracy';
@@ -46,6 +46,7 @@ export interface Candidate {
   workHistory?: { company?: string; employer?: string }[];
   certifications?: unknown;
   resumeUrl?: string;
+  hasResume?: boolean;
 }
 
 interface Filters {
@@ -188,7 +189,7 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
           const data = await res.json();
           const arr: any[] = Array.isArray(data) ? data : data.candidates || data.profiles || data.users || [];
           if (arr.length > 0) {
-            const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace('/api', '');
+            const BASE = GOOGLE_AUTH_BASE;
             const mapped: Candidate[] = arr
               .filter((c: any) => !['employer', 'admin', 'super_admin'].includes(c.userType || c.type || c.role || ''))
               .map((c: any) => {
@@ -606,6 +607,9 @@ const CandidateSearchPage: React.FC<CandidateSearchPageProps> = ({ onNavigate, u
                     )}
                   </div>
 
+                  {candidate.hasResume && (
+                    <p className="px-5 pb-3 text-xs font-medium text-slate-600">Resume available</p>
+                  )}
                   {/* Actions */}
                   <div className="px-5 pb-5 mt-auto flex gap-2 border-t border-gray-100 pt-4">
                     <button
